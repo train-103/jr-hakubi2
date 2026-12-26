@@ -306,7 +306,7 @@ const distFromStation = Math.abs(x - stationX);
 const STATION_STOP_RADIUS = 6; // px
 const isNearStationCenter = distFromStation <= STATION_STOP_RADIUS;
     
-if (stayMs >= 600000) {
+if (stayMs >= 900000) {
   crossMap[trainKey] = true;
 } else {
   delete crossMap[trainKey];
@@ -328,27 +328,39 @@ if (isLocal && isStationary && isNearStationCenter) {
 // ===============================
 // 普通以外：交互45秒判定（駅中心限定）
 // ===============================
+// ===============================
+// 赤帯表示の判定時間設定
+// ===============================
+const RED_BAND_WAIT = 3;      // 判定回数（3回＝135秒）
+const RED_BAND_DISTANCE = 5; // 許容位置変化（px）
+
 if (!isLocal && isStationary && isNearStationCenter) {
   const r = redBandMap[trainKey] || {
     phase: "record",
+    count: 0,
     baseX: x
   };
 
-  if (r.phase === "record") {
-    // 基準位置を記録するだけ
+   if (r.phase === "record") {
+    // 基準位置を記録
     r.baseX = x;
+    r.count = 0;
     r.phase = "check";
   } else {
-  // check フェーズ
-  if (Math.abs(r.baseX - x) < 5) {
-    showRedBand = true;
+    // check フェーズ
+    r.count++;
 
-    // ★ 赤帯を出した場合は phase を維持
-    // 次の更新まで保持する
-  } else {
-    // 動いていたら記録フェーズへ戻す
-    r.phase = "record";
-  }
+    if (r.count >= RED_BAND_WAIT - 1) {
+      if (Math.abs(r.baseX - x) < RED_BAND_DISTANCE) {
+        showRedBand = true;
+
+    // 赤帯を出した場合はphaseを維持
+      } else {
+        // 動いていたら記録フェーズへ戻す
+        r.phase = "record";
+        r.count = 0;
+      }
+    }
 }
 
   redBandMap[trainKey] = r;
