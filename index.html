@@ -208,6 +208,14 @@ const redBandMap = JSON.parse(
   localStorage.getItem("redBandMap") || "{}"
 );
 
+
+// ===============================
+// 赤帯表示の判定時間設定
+// ===============================
+const RED_BAND_WAIT = 3;
+const RED_BAND_DISTANCE = 5;
+
+
 function updateStay(trainKey, pos) {
   const now = Date.now();
   const s = stayMap[trainKey] || { pos: pos, t: now };
@@ -235,7 +243,7 @@ function updateStay(trainKey, pos) {
 // ===============================
 // 列車描画
 // ===============================
-function drawTrains(trains) {
+function drawTrains(trains, countRedBand = true) {
   const used = {};
   ctx.font = "12px monospace";
 
@@ -328,41 +336,37 @@ if (isLocal && isStationary && isNearStationCenter) {
 // ===============================
 // 普通以外：交互45秒判定（駅中心限定）
 // ===============================
-// ===============================
-// 赤帯表示の判定時間設定
-// ===============================
-const RED_BAND_WAIT = 3;      // 判定回数（3回＝135秒）
-const RED_BAND_DISTANCE = 5; // 許容位置変化（px）
 
 if (!isLocal && isStationary && isNearStationCenter) {
-  const r = redBandMap[trainKey] || {
-    phase: "record",
-    count: 0,
-    baseX: x
-  };
+const r = redBandMap[trainKey] || {
+  phase: "record",
+  count: 0,
+  baseX: x
+};
 
-   if (r.phase === "record") {
-    // 基準位置を記録
+// 古いデータにcountが存在しない場合は0に初期化
+if (typeof r.count !== "number") {
+  r.count = 0;
+}
+
+if (countRedBand) {
+  if (r.phase === "record") {
     r.baseX = x;
     r.count = 0;
     r.phase = "check";
   } else {
-    // check フェーズ
     r.count++;
 
-    if (r.count >= RED_BAND_WAIT - 1) {
+    if (r.count >= RED_BAND_WAIT) {
       if (Math.abs(r.baseX - x) < RED_BAND_DISTANCE) {
         showRedBand = true;
-
-    // 赤帯を出した場合はphaseを維持
       } else {
-        // 動いていたら記録フェーズへ戻す
         r.phase = "record";
         r.count = 0;
       }
     }
+  }
 }
-
   redBandMap[trainKey] = r;
   localStorage.setItem("redBandMap", JSON.stringify(redBandMap));
 }
@@ -431,10 +435,10 @@ async function update() {
 
   // ★ 背景は描かない（drawBackground() は呼ばない）
 
-  // ★ 前回データで即描画（チラつき防止）
-  // ★ 前回データがある場合のみ描画
+ // ★ 前回データで即描画（チラつき防止）
+// ★ 前回データがある場合のみ描画
 if (lastTrains.length > 0) {
-  drawTrains(lastTrains);
+  drawTrains(lastTrains, false);
 }
 
   // ★ 最新データ取得
